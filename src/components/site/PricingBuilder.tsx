@@ -19,7 +19,9 @@ import {
   isOutOfZone,
   neighborhoods,
   nextDeliveryDate,
+  referralSources,
   saveDraft,
+  todayLocal,
   slotsForNeighborhood,
   timeSlots,
   unavailableDeliveryDays,
@@ -55,6 +57,8 @@ const detailsSchema = z.object({
     .refine((v) => !v || (Number(v) >= 25 && Number(v) <= 350), "الوزن غير صحيح")
     .optional(),
   birth_date: z.string().trim().max(20).optional(),
+  registration_source: z.string().trim().max(120).optional(),
+  registration_source_other: z.string().trim().max(120).optional(),
 });
 
 type Props = {
@@ -62,7 +66,7 @@ type Props = {
   onPlanChange: (planId: string) => void;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLocal();
 // No same-day booking: the earliest allowed start is tomorrow.
 const tomorrow = () => addDays(today(), 1);
 
@@ -90,6 +94,8 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
     height_cm: "",
     weight_kg: "",
     birth_date: "",
+    registration_source: "",
+    registration_source_other: "",
   });
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<CouponResult | null>(null);
@@ -227,6 +233,13 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
       height_cm: parsed.data.height_cm ?? "",
       weight_kg: parsed.data.weight_kg ?? "",
       birth_date: parsed.data.birth_date ?? "",
+      registration_source:
+        parsed.data.registration_source === "other" && parsed.data.registration_source_other
+          ? `أخرى: ${parsed.data.registration_source_other}`
+          : parsed.data.registration_source
+            ? (referralSources.find((r) => r.id === parsed.data.registration_source)?.label ??
+              parsed.data.registration_source)
+            : undefined,
       free_gift: gift,
     });
     navigate({ to: "/checkout" });
@@ -403,10 +416,10 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="end_date">تاريخ النهاية</Label>
-                <Input id="end_date" value={endDate} readOnly className="bg-muted" />
+                <Label htmlFor="end_date">تاريخ آخر يوم توصيل (نهاية الاشتراك)</Label>
+                <Input id="end_date" value={endDate} readOnly className="bg-muted font-semibold" />
                 <p className="text-xs text-muted-foreground">
-                  محسوب تلقائياً على {arabicNumber(days)} يوم توصيل بحسب أيامك المختارة.
+                  إجمالي {arabicNumber(days)} يوم توصيل فعلي بحسب أيامك المختارة (لا تُحتسب الجمعة أو أيام الراحة).
                 </p>
               </div>
             </div>
@@ -499,6 +512,42 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                   value={form.birth_date}
                   onChange={(e) => setForm({ ...form, birth_date: e.target.value })}
                 />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="registration_source">من أين عرفت ماي ميلز؟</Label>
+                <span className="ms-2 text-xs text-muted-foreground">(اختياري)</span>
+                <select
+                  id="registration_source"
+                  value={form.registration_source}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      registration_source: e.target.value,
+                      registration_source_other:
+                        e.target.value === "other" ? form.registration_source_other : "",
+                    })
+                  }
+                  className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">اختر من القائمة...</option>
+                  {referralSources.map((src) => (
+                    <option key={src.id} value={src.id}>
+                      {src.label}
+                    </option>
+                  ))}
+                </select>
+                {form.registration_source === "other" && (
+                  <Input
+                    id="registration_source_other"
+                    value={form.registration_source_other}
+                    onChange={(e) =>
+                      setForm({ ...form, registration_source_other: e.target.value })
+                    }
+                    maxLength={100}
+                    placeholder="اكتب كيف وصلت إلينا..."
+                    className="mt-2"
+                  />
+                )}
               </div>
             </div>
           </Group>

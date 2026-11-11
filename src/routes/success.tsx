@@ -169,6 +169,9 @@ function SuccessPage() {
             {receipt ? <ReceiptRow label="تاريخ النهاية" value={receipt.end_date} ltr /> : null}
             {receipt ? <ReceiptRow label="الجوال" value={receipt.whatsapp} ltr /> : null}
             {receipt?.email ? <ReceiptRow label="البريد الإلكتروني" value={receipt.email} ltr /> : null}
+            {receipt?.registration_source ? (
+              <ReceiptRow label="من أين عرفتنا" value={receipt.registration_source} />
+            ) : null}
             {receipt?.notes ? <ReceiptRow label="ملاحظات" value={receipt.notes} /> : null}
           </div>
 

@@ -118,13 +118,30 @@ const dayIndex: Record<string, number> = {
   sat: 6,
 };
 
+function parseLocalDate(dateStr: string): Date {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+}
+
+export function formatLocalDate(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function todayLocal(): string {
+  return formatLocalDate(new Date());
+}
+
 // End date = the date of the Nth delivery, skipping unselected days and Fridays.
+// Timezone-safe: calculates noon local time so UTC+3 (KSA) never shifts back 1 day.
 export function computeEndDate(startDate: string, durationDays: number, deliveryDays: string[]) {
   const wanted = new Set(
     deliveryDays.filter((d) => !unavailableDeliveryDays.includes(d)).map((d) => dayIndex[d]),
   );
   if (!startDate || wanted.size === 0 || durationDays <= 0) return startDate;
-  const d = new Date(`${startDate}T00:00:00`);
+  const d = parseLocalDate(startDate);
   let counted = 0;
   for (let i = 0; i < durationDays * 7 + 14; i++) {
     if (wanted.has(d.getDay())) {
@@ -133,7 +150,7 @@ export function computeEndDate(startDate: string, durationDays: number, delivery
     }
     d.setDate(d.getDate() + 1);
   }
-  return d.toISOString().slice(0, 10);
+  return formatLocalDate(d);
 }
 
 // The first valid delivery date on/after the given date.
@@ -142,14 +159,14 @@ export function nextDeliveryDate(date: string, deliveryDays: string[]) {
     deliveryDays.filter((d) => !unavailableDeliveryDays.includes(d)).map((d) => dayIndex[d]),
   );
   if (!date || wanted.size === 0) return date;
-  const d = new Date(`${date}T00:00:00`);
+  const d = parseLocalDate(date);
   for (let i = 0; i < 14 && !wanted.has(d.getDay()); i++) d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
+  return formatLocalDate(d);
 }
 
 export function isFriday(date: string) {
   if (!date) return false;
-  return new Date(`${date}T00:00:00`).getDay() === 5;
+  return parseLocalDate(date).getDay() === 5;
 }
 
 // Free gift depends on the number of daily meals; the salad can be opted out.
@@ -165,6 +182,15 @@ export const TABBY_FEE_RATE = 0.08;
 export function tabbyTotal(amount: number) {
   return Math.round(amount * (1 + TABBY_FEE_RATE));
 }
+
+
+export const referralSources = [
+  { id: "social_media", label: "منصات التواصل الاجتماعي (تيك توك، سناب شات، انستقرام)" },
+  { id: "friend_referral", label: "ترشيح من صديق أو معارف" },
+  { id: "google_search", label: "بحث جوجل (Google)" },
+  { id: "street_ad", label: "إعلانات الطرق واللافتات" },
+  { id: "other", label: "أخرى" },
+] as const;
 
 export const paymentMethods = [
   { id: "mada", label: "مدى", hint: "بطاقة مدى البنكية" },
@@ -197,6 +223,7 @@ export type OrderDraft = {
   coupon_code?: string;
   discount_amount?: number;
   subtotal_price?: number;
+  registration_source?: string;
 };
 
 const KEY = "mymeals_order_draft";
@@ -257,7 +284,7 @@ export function makeTransactionId() {
 }
 
 export function addDays(date: string, days: number) {
-  const d = new Date(date);
+  const d = parseLocalDate(date);
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return formatLocalDate(d);
 }

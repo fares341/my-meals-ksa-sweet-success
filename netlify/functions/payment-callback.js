@@ -59,7 +59,8 @@ async function sendOrderEmail(sub, status = "paid") {
         ${row("رقم العملية", sub.transaction_id)}
         ${row("الاسم", sub.full_name)}
         ${row("الجوال / واتساب", sub.whatsapp)}
-        ${row("البريد الإلكتروني", sub.email || "")}
+        ${row("البريد الإلكتروني", sub.email || (sub.notes && sub.notes.match(/البريد:\s*([^\s·]+)/)?.[1]) || "")}
+        ${row("مصدر المعرفة", sub.registration_source || "")}
         ${row("المدينة", sub.city)}
         ${row("الحي", sub.neighborhood)}
         ${row("العنوان", sub.address)}
@@ -81,32 +82,53 @@ async function sendOrderEmail(sub, status = "paid") {
     </div>
   `;
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      from,
-      to: [NOTIFY_EMAIL],
-      subject: `${failed ? "محاولة دفع فاشلة" : "اشتراك جديد مدفوع"} — ${sub.full_name || ""} (${sub.transaction_id || ""})`,
-      html,
-    }),
+  const payload = JSON.stringify({
+    from,
+    to: [NOTIFY_EMAIL],
+    subject: `${failed ? "محاولة دفع فاشلة" : "اشتراك جديد مدفوع"} — ${sub.full_name || ""} (${sub.transaction_id || ""})`,
+    html,
   });
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    console.error(`Resend email failed (${res.status}): ${text.slice(0, 300)}`);
-    if (!process.env.RESEND_FROM_EMAIL) {
-      console.error(
-        `Using the default onboarding@resend.dev sender — Resend only allows sending to the email address the Resend account itself was signed up with until you verify your own domain. If "${NOTIFY_EMAIL}" is not that exact address, delivery will always fail. Verify a domain in Resend and set RESEND_FROM_EMAIL, or change NOTIFY_EMAIL to match your Resend account email.`,
-      );
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: payload,
+      });
+
+      if (res.ok) {
+        console.log(`Order ${status} email sent to`, NOTIFY_EMAIL, `(attempt ${attempt})`);
+        return true;
+      }
+
+      const text = await res.text().catch(() => "");
+      console.error(`Resend email failed (${res.status}, attempt ${attempt}/${maxAttempts}): ${text.slice(0, 300)}`);
+      if (!process.env.RESEND_FROM_EMAIL && attempt === 1) {
+        console.error(
+          `Using the default onboarding@resend.dev sender — Resend only allows sending to the email address the Resend account itself was signed up with until you verify your own domain. If "${NOTIFY_EMAIL}" is not that exact address, delivery will always fail. Verify a domain in Resend and set RESEND_FROM_EMAIL, or change NOTIFY_EMAIL to match your Resend account email.`,
+        );
+      }
+
+      if ((res.status === 429 || res.status >= 500) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 600));
+        continue;
+      }
+      return false;
+    } catch (err) {
+      console.error(`Resend fetch error (attempt ${attempt}/${maxAttempts}):`, err?.message || err);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 600));
+        continue;
+      }
+      return false;
     }
-    return false;
   }
-  console.log(`Order ${status} email sent to`, NOTIFY_EMAIL);
-  return true;
+  return false;
 }
 
 function verifyHmac(obj, receivedHmac, secret) {
@@ -139,6 +161,10 @@ export const handler = async (event) => {
         getPath(txObj, "order.merchant_order_id") ||
         getPath(txObj, "order.special_reference") ||
         txObj.special_reference ||
+        getPath(txObj, "payment_key_claims.extra.merchant_order_id") ||
+        getPath(txObj, "payment_key_claims.extra.special_reference") ||
+        getPath(txObj, "intention.special_reference") ||
+        getPath(txObj, "client_reference") ||
         merchantOrderId;
     } catch {
       // ignore, fall through to query params

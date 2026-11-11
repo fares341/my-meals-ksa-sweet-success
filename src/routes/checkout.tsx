@@ -92,6 +92,7 @@ function CheckoutPage() {
 
     const extraDetails = [
       draft.email ? `البريد: ${draft.email}` : null,
+      draft.registration_source ? `المصدر: ${draft.registration_source}` : null,
       draft.free_gift ? `هدية: ${draft.free_gift}` : null,
       isTabby ? "تقسيط تابي (٤ أقساط) + رسوم ٨٪" : null,
       draft.height_cm ? `الطول: ${draft.height_cm} سم` : null,
@@ -125,8 +126,11 @@ function CheckoutPage() {
       transaction_id,
       coupon_code: draft.coupon_code || null,
       discount_amount: draft.discount_amount ?? 0,
+      email: customerEmail || null,
+      registration_source: draft.registration_source || null,
       notes: [
         draft.email ? `البريد: ${draft.email}` : null,
+        draft.registration_source ? `المصدر: ${draft.registration_source}` : null,
         draft.free_gift ? `هدية: ${draft.free_gift}` : null,
         isTabby ? "تقسيط تابي (٤ أقساط) + رسوم ٨٪" : null,
       ]
@@ -390,6 +394,7 @@ function CheckoutPage() {
               <Row label="الاسم" value={draft.full_name} />
               <Row label="الجوال" value={draft.whatsapp} />
               {draft.email ? <Row label="البريد الإلكتروني" value={draft.email} /> : null}
+              {draft.registration_source ? <Row label="من أين عرفتنا" value={draft.registration_source} /> : null}
               {isTabby ? (
                 <>
                   <Row label="قيمة الاشتراك" value={`${arabicNumber(baseTotal)} ريال`} />
