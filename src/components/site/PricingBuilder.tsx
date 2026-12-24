@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { arabicNumber, durations, getPrice, mealCounts, plans } from "@/lib/meals";
+import {
+  arabicNumber,
+  daysLabel,
+  durations,
+  getPrice,
+  mealCounts,
+  mealsLabel,
+  plans,
+} from "@/lib/meals";
 import { validateCoupon, discountFor, type CouponResult } from "@/lib/coupons";
 import {
   addDays,
@@ -61,29 +69,38 @@ const detailsSchema = z.object({
   registration_source_other: z.string().trim().max(120).optional(),
 });
 
+type FieldErrors = Partial<Record<keyof z.infer<typeof detailsSchema>, string>>;
+
 type Props = {
   planId: string;
   onPlanChange: (planId: string) => void;
+  meals: number;
+  onMealsChange: (meals: number) => void;
+  days: number;
+  onDaysChange: (days: number) => void;
+  neighborhood: string;
+  onNeighborhoodChange: (name: string) => void;
 };
 
 const today = () => todayLocal();
 // No same-day booking: the earliest allowed start is tomorrow.
 const tomorrow = () => addDays(today(), 1);
 
-export function PricingBuilder({ planId, onPlanChange }: Props) {
+export function PricingBuilder({
+  planId,
+  onPlanChange,
+  meals,
+  onMealsChange: setMeals,
+  days,
+  onDaysChange: setDays,
+  neighborhood,
+  onNeighborhoodChange: setNeighborhood,
+}: Props) {
   const navigate = useNavigate();
-  const [meals, setMeals] = useState<number>(2);
-  const [days, setDays] = useState<number>(20);
   const [mealTypes, setMealTypes] = useState<string[]>(["lunch", "dinner"]);
-  const [deliveryDays, setDeliveryDays] = useState<string[]>([
-    "sun",
-    "mon",
-    "tue",
-    "wed",
-    "thu",
-  ]);
-  const [neighborhood, setNeighborhood] = useState<string>(neighborhoods[0] ?? "");
-  const [timeSlot, setTimeSlot] = useState<string>(slotsForNeighborhood(neighborhoods[0] ?? "")[0] ?? "");
+  const [deliveryDays, setDeliveryDays] = useState<string[]>(["sun", "mon", "tue", "wed", "thu"]);
+  const [timeSlot, setTimeSlot] = useState<string>("");
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [startDate, setStartDate] = useState<string>(tomorrow());
   const [wantsSalad, setWantsSalad] = useState(true);
   const [form, setForm] = useState({
@@ -119,7 +136,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
     () => timeSlots.filter((t) => slotsForNeighborhood(neighborhood).includes(t.id)),
     [neighborhood],
   );
-  const outOfZone = isOutOfZone(neighborhood);
+  const outOfZone = neighborhood !== "" && isOutOfZone(neighborhood);
 
   useEffect(() => {
     setTimeSlot((prev) =>
@@ -128,7 +145,9 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
   }, [availableSlots]);
 
   useEffect(() => {
-    setMealTypes((prev) => (prev.length === meals ? prev : mealTypeOptions.slice(0, meals).map((m) => m.id)));
+    setMealTypes((prev) =>
+      prev.length === meals ? prev : mealTypeOptions.slice(0, meals).map((m) => m.id),
+    );
   }, [meals]);
 
   // Keep the selected delivery days within the rules of the chosen duration.
@@ -153,7 +172,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
       return;
     }
     if (deliveryDays.length >= maxDays) {
-      toast.error(weeklyDaysHint(days));
+      toast.error(arabicNumber(weeklyDaysHint(days)));
       return;
     }
     setDeliveryDays([...deliveryDays, id]);
@@ -185,6 +204,11 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
       toast.error(`اختر ${arabicNumber(meals)} نوع وجبة بحسب عدد الوجبات اليومية`);
       return;
     }
+    if (!neighborhood) {
+      toast.error("اختر حي التوصيل");
+      document.getElementById("neighborhood")?.focus();
+      return;
+    }
     if (outOfZone) {
       toast.error("نعتذر، هذا الحي خارج نطاق التوصيل حالياً");
       return;
@@ -194,7 +218,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
       return;
     }
     if (!daysRuleOk) {
-      toast.error(weeklyDaysHint(days));
+      toast.error(arabicNumber(weeklyDaysHint(days)));
       return;
     }
     if (startDate < tomorrow()) {
@@ -207,9 +231,16 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
     }
     const parsed = detailsSchema.safeParse(form);
     if (!parsed.success) {
+      const found: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        found[issue.path[0] as keyof FieldErrors] ??= issue.message;
+      }
+      setErrors(found);
       toast.error(parsed.error.issues[0]?.message ?? "تحقق من البيانات");
+      document.getElementById(Object.keys(found)[0] ?? "")?.focus();
       return;
     }
+    setErrors({});
 
     saveDraft({
       plan_id: plan.id,
@@ -246,25 +277,27 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
   };
 
   return (
-    <section id="pricing" className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-      <div className="mx-auto max-w-2xl text-center">
-        <h2 className="font-display text-3xl font-black sm:text-4xl">ابنِ اشتراكك واحسب سعرك</h2>
-        <p className="mt-4 text-muted-foreground">
-          اختر الباقة والوجبات وأيام التوصيل والحي والموعد، ثم أدخل بياناتك وانتقل للدفع.
-        </p>
-      </div>
+    <section id="pricing" className="mx-auto max-w-7xl scroll-mt-16 px-5 py-20 sm:px-8 lg:py-28">
+      <h2 className="font-display text-3xl leading-snug font-extrabold sm:text-5xl sm:leading-snug">
+        أكمل اشتراكك
+      </h2>
+      <p className="mt-3 max-w-xl text-lg text-muted-foreground">
+        راجع اختياراتك، وحدد الحي والموعد، ثم أدخل بياناتك وانتقل للدفع.
+      </p>
 
-      <div className="mt-12 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
-        <div className="rounded-[2rem] border border-border bg-card p-6 shadow-soft sm:p-9">
+      <div className="mt-10 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
+        <div className="rounded-[2rem] border border-border bg-card p-5 sm:p-9 [&_input:not([type=checkbox])]:h-12 [&_input:not([type=checkbox])]:text-base [&_label]:text-base [&_select]:text-base [&_textarea]:text-base">
           <Group title="نوع الباقة">
             <div className="grid gap-3 sm:grid-cols-2">
               {plans.map((p) => (
                 <button
                   key={p.id}
+                  type="button"
+                  aria-pressed={p.id === plan.id}
                   onClick={() => onPlanChange(p.id)}
                   className={`rounded-2xl border p-4 text-right transition-all ${
                     p.id === plan.id
-                      ? "border-primary bg-primary/5 shadow-soft"
+                      ? "border-primary bg-secondary"
                       : "border-border hover:border-primary/40"
                   }`}
                 >
@@ -281,7 +314,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
             <div className="grid grid-cols-3 gap-3">
               {mealCounts.map((m) => (
                 <Chip key={m} active={m === meals} onClick={() => setMeals(m)}>
-                  {arabicNumber(m)} {m === 1 ? "وجبة" : "وجبات"}
+                  {m === 1 ? "وجبة" : mealsLabel(m)}
                 </Chip>
               ))}
             </div>
@@ -305,7 +338,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {durations.map((d) => (
                 <Chip key={d} active={d === days} onClick={() => setDays(d)}>
-                  {arabicNumber(d)} {d === 1 ? "يوم" : "أيام"}
+                  {daysLabel(d)}
                 </Chip>
               ))}
             </div>
@@ -324,8 +357,8 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                 </Chip>
               ))}
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {weeklyDaysHint(days)} لا يوجد توصيل يوم الجمعة.
+            <p className="mt-3 text-sm text-muted-foreground">
+              {arabicNumber(weeklyDaysHint(days))} لا يوجد توصيل يوم الجمعة.
             </p>
             {!daysRuleOk ? (
               <p className="mt-2 text-xs font-bold text-destructive">
@@ -337,7 +370,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
           <Group title="الهدايا المجانية">
             <div className="rounded-2xl border border-border bg-secondary/40 p-4">
               <p className="font-display font-bold text-primary">
-                {meals >= 3 ? "اشتراكك يشمل: سلطة + سناك هدية 🎁" : "اشتراكك يشمل: سلطة هدية 🎁"}
+                {meals >= 3 ? "اشتراكك يشمل: سلطة + سناك هدية" : "اشتراكك يشمل: سلطة هدية"}
               </p>
               <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
                 <input
@@ -354,11 +387,13 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
           <Group title="حي التوصيل في الطائف">
             <div className="grid gap-3 sm:grid-cols-2">
               <select
+                id="neighborhood"
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
-                className="h-12 rounded-2xl border border-border bg-background px-4 font-display font-bold"
+                className="select-field h-12 rounded-2xl border border-border bg-background px-4 font-display font-bold"
                 aria-label="حي التوصيل"
               >
+                <option value="">اختر الحي</option>
                 {neighborhoods.map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -368,11 +403,13 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
               <select
                 value={timeSlot}
                 onChange={(e) => setTimeSlot(e.target.value)}
-                disabled={outOfZone}
-                className="h-12 rounded-2xl border border-border bg-background px-4 font-display font-bold disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                disabled={outOfZone || !neighborhood}
+                className="select-field h-12 rounded-2xl border border-border bg-background px-4 font-display font-bold disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                 aria-label="موعد التوصيل"
               >
-                {outOfZone ? (
+                {!neighborhood ? (
+                  <option value="">اختر الحي لتظهر المواعيد</option>
+                ) : outOfZone ? (
                   <option value="">خارج التغطية</option>
                 ) : (
                   availableSlots.map((t) => (
@@ -387,12 +424,12 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
               <p className="mt-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-bold text-destructive">
                 نعتذر، هذا الحي خارج نطاق التوصيل حالياً
               </p>
-            ) : (
-              <p className="mt-3 text-xs text-muted-foreground">
+            ) : neighborhood ? (
+              <p className="mt-3 text-sm text-muted-foreground">
                 مواعيد التوصيل المتاحة لحي {neighborhood}:{" "}
                 {availableSlots.map((t) => t.label).join(" · ")}
               </p>
-            )}
+            ) : null}
           </Group>
 
           <Group title="تاريخ البداية والنهاية">
@@ -411,15 +448,22 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                     setStartDate(nextDeliveryDate(safe, deliveryDays));
                   }}
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   يتم اختيار أول يوم توصيل متاح تلقائياً (بدون الجمعة).
                 </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="end_date">تاريخ آخر يوم توصيل (نهاية الاشتراك)</Label>
-                <Input id="end_date" value={endDate} readOnly className="bg-muted font-semibold" />
-                <p className="text-xs text-muted-foreground">
-                  إجمالي {arabicNumber(days)} يوم توصيل فعلي بحسب أيامك المختارة (لا تُحتسب الجمعة أو أيام الراحة).
+                <Input
+                  id="end_date"
+                  dir="ltr"
+                  value={endDate}
+                  readOnly
+                  className="bg-muted font-semibold"
+                />
+                <p className="text-sm text-muted-foreground">
+                  {daysLabel(days)} توصيل فعلي بحسب أيامك المختارة (لا تُحتسب الجمعة أو أيام
+                  الراحة).
                 </p>
               </div>
             </div>
@@ -431,15 +475,20 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                 <Label htmlFor="full_name">الاسم الكامل</Label>
                 <Input
                   id="full_name"
+                  aria-invalid={!!errors.full_name}
+                  aria-describedby={errors.full_name ? "full_name-error" : undefined}
                   value={form.full_name}
                   onChange={(e) => setForm({ ...form, full_name: e.target.value })}
                   maxLength={100}
                 />
+                <FieldError id="full_name" message={errors.full_name} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="whatsapp">رقم الجوال / الواتساب</Label>
                 <Input
                   id="whatsapp"
+                  aria-invalid={!!errors.whatsapp}
+                  aria-describedby={errors.whatsapp ? "whatsapp-error" : undefined}
                   inputMode="tel"
                   dir="ltr"
                   value={form.whatsapp}
@@ -447,11 +496,14 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                   maxLength={20}
                   placeholder="05xxxxxxxx"
                 />
+                <FieldError id="whatsapp" message={errors.whatsapp} />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="email">البريد الإلكتروني</Label>
                 <Input
                   id="email"
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "email-error" : undefined}
                   type="email"
                   inputMode="email"
                   dir="ltr"
@@ -460,13 +512,14 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                   maxLength={100}
                   placeholder="name@example.com"
                 />
-                <p className="text-xs text-muted-foreground">
+                <FieldError id="email" message={errors.email} />
+                <p className="text-sm text-muted-foreground">
                   مطلوب لإصدار فاتورة الدفع وتأكيد الاشتراك عبر البريد.
                 </p>
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="address">العنوان التفصيلي</Label>
-                <span className="ms-2 text-xs text-muted-foreground">(اختياري)</span>
+                <span className="ms-2 text-sm text-muted-foreground">(اختياري)</span>
                 <Textarea
                   id="address"
                   rows={3}
@@ -478,9 +531,11 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="height_cm">الطول (سم)</Label>
-                <span className="ms-2 text-xs text-muted-foreground">(اختياري)</span>
+                <span className="ms-2 text-sm text-muted-foreground">(اختياري)</span>
                 <Input
                   id="height_cm"
+                  aria-invalid={!!errors.height_cm}
+                  aria-describedby={errors.height_cm ? "height_cm-error" : undefined}
                   inputMode="numeric"
                   dir="ltr"
                   value={form.height_cm}
@@ -488,12 +543,15 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                   maxLength={5}
                   placeholder="170"
                 />
+                <FieldError id="height_cm" message={errors.height_cm} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="weight_kg">الوزن (كجم)</Label>
-                <span className="ms-2 text-xs text-muted-foreground">(اختياري)</span>
+                <span className="ms-2 text-sm text-muted-foreground">(اختياري)</span>
                 <Input
                   id="weight_kg"
+                  aria-invalid={!!errors.weight_kg}
+                  aria-describedby={errors.weight_kg ? "weight_kg-error" : undefined}
                   inputMode="numeric"
                   dir="ltr"
                   value={form.weight_kg}
@@ -501,10 +559,11 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                   maxLength={5}
                   placeholder="70"
                 />
+                <FieldError id="weight_kg" message={errors.weight_kg} />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="birth_date">تاريخ الميلاد</Label>
-                <span className="ms-2 text-xs text-muted-foreground">(اختياري)</span>
+                <span className="ms-2 text-sm text-muted-foreground">(اختياري)</span>
                 <Input
                   id="birth_date"
                   type="date"
@@ -515,7 +574,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="registration_source">من أين عرفت ماي ميلز؟</Label>
-                <span className="ms-2 text-xs text-muted-foreground">(اختياري)</span>
+                <span className="ms-2 text-sm text-muted-foreground">(اختياري)</span>
                 <select
                   id="registration_source"
                   value={form.registration_source}
@@ -527,7 +586,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
                         e.target.value === "other" ? form.registration_source_other : "",
                     })
                   }
-                  className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="select-field h-12 w-full rounded-2xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">اختر من القائمة...</option>
                   {referralSources.map((src) => (
@@ -553,7 +612,7 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
           </Group>
         </div>
 
-        <aside className="h-fit rounded-[2rem] bg-primary p-7 text-primary-foreground shadow-lift sm:p-9 lg:sticky lg:top-28">
+        <aside className="h-fit rounded-[2rem] bg-primary p-7 text-primary-foreground sm:p-9 lg:sticky lg:top-28">
           <p className="text-sm text-primary-foreground/70">إجمالي اشتراكك</p>
           <p className="mt-2 font-display text-5xl font-black text-accent">
             {arabicNumber(total)}
@@ -617,9 +676,9 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
           <ul className="mt-7 space-y-3 text-sm">
             <Row label="الباقة" value={plan.name} />
             <Row label="الوجبات اليومية" value={`${arabicNumber(meals)}`} />
-            <Row label="المدة" value={`${arabicNumber(days)} يوم`} />
-            <Row label="الحي" value={neighborhood} />
-            <Row label="أيام التوصيل" value={`${arabicNumber(deliveryDays.length)} أيام`} />
+            <Row label="المدة" value={daysLabel(days)} />
+            <Row label="الحي" value={neighborhood || "لم يُحدد"} />
+            <Row label="أيام التوصيل" value={`${arabicNumber(deliveryDays.length)} في الأسبوع`} />
             <Row label="الهدية المجانية" value={gift || "بدون هدية"} />
             {discount > 0 ? (
               <>
@@ -632,19 +691,27 @@ export function PricingBuilder({ planId, onPlanChange }: Props) {
 
           <Button
             size="lg"
-            variant="secondary"
             onClick={proceed}
-            className="mt-8 w-full rounded-full font-display text-base font-bold"
+            className="mt-8 h-14 w-full rounded-full bg-accent font-display text-lg font-bold text-accent-foreground hover:bg-accent/90"
           >
             <CreditCard className="size-5" />
             المتابعة إلى الدفع
           </Button>
-          <p className="mt-3 text-center text-xs text-primary-foreground/60">
+          <p className="mt-3 text-center text-xs text-primary-foreground/75">
             التوصيل داخل مدينة الطائف
           </p>
         </aside>
       </div>
     </section>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message?: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={`${id}-error`} className="text-sm font-bold text-destructive">
+      {message}
+    </p>
   );
 }
 
@@ -670,16 +737,16 @@ function Chip({
 }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       disabled={disabled}
       aria-disabled={disabled}
-      className={`rounded-2xl border px-4 py-3 font-display font-bold transition-all ${
-        disabled
-          ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60"
-          : ""
+      className={`min-h-12 rounded-2xl border px-2 py-3 font-display sm:px-4 font-bold transition-all ${
+        disabled ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60" : ""
       } ${
         active
-          ? "border-primary bg-primary text-primary-foreground shadow-soft"
+          ? "border-primary bg-primary text-primary-foreground"
           : "border-border hover:border-primary/40"
       }`}
     >
@@ -690,9 +757,9 @@ function Chip({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <li className="flex items-center justify-between border-b border-primary-foreground/10 pb-2">
+    <li className="flex items-center justify-between gap-4 border-b border-primary-foreground/10 pb-2">
       <span className="text-primary-foreground/70">{label}</span>
-      <span className="font-display font-bold">{value}</span>
+      <span className="text-end font-display font-bold">{value}</span>
     </li>
   );
 }

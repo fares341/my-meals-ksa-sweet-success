@@ -1,79 +1,97 @@
-import { MapPin, Calculator, UtensilsCrossed } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import heroImage from "@/assets/hero-meals.jpg";
+import { boxes, type BoxImage } from "@/lib/boxes";
+import { gsap, MOTION_OK, scrollToId, useGSAP } from "@/lib/motion";
+
+function Tray({ box, from, eager }: { box: BoxImage; from: string; eager?: boolean }) {
+  return (
+    <img
+      src={box.src}
+      alt=""
+      width={box.width}
+      height={box.height}
+      fetchPriority={eager ? "high" : undefined}
+      style={{ "--tray-from": from } as React.CSSProperties}
+      className="tray-in box-shadow-tray h-auto w-full"
+    />
+  );
+}
 
 export function Hero() {
-  const scrollTo = (href: string) =>
-    document.querySelector(href)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const root = useRef<HTMLElement>(null);
+
+  // The two rows of boxes pass each other as the page scrolls.
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => {
+        const scrollTrigger = {
+          trigger: root.current,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.6,
+        };
+        gsap.to("[data-lane='a']", { yPercent: -14, ease: "none", scrollTrigger });
+        gsap.to("[data-lane='b']", { yPercent: 14, ease: "none", scrollTrigger });
+      });
+    },
+    { scope: root },
+  );
 
   return (
-    <section id="home" className="relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
-        <div className="order-1 text-right">
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm font-medium text-primary">
-            <MapPin className="size-4" />
-            متواجدون في الطائف
-          </span>
-
-          <h1 className="mt-6 font-display text-4xl leading-[1.15] font-black tracking-tight sm:text-5xl lg:text-6xl">
-            وجبات <span className="text-primary">صحية</span> تُحضَّر
+    <section
+      id="home"
+      ref={root}
+      className="relative isolate overflow-hidden bg-forest-dark text-primary-foreground"
+    >
+      <div className="mx-auto grid max-w-7xl px-5 sm:px-8 lg:min-h-[min(46rem,calc(100svh-5rem))] lg:grid-cols-[1.05fr_1fr] lg:items-center">
+        <div className="relative z-10 pt-14 pb-4 sm:pt-20 lg:py-20">
+          <h1 className="font-display text-[clamp(2.5rem,10.2vw,3.5rem)] leading-[1.5] font-extrabold lg:text-[clamp(3.4rem,5.1vw,5rem)]">
+            وجبات صحية
             <br />
-            <span className="text-primary">يومياً</span> من أجلك
+            تُحضّر <span className="text-accent">يومياً</span>
+            <br />
+            من أجلك
           </h1>
-
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-            سعرات محسوبة بدقة، مكوّنات طازجة، وطهاة متخصصون يجهّزون وجباتك كل يوم ويوصلونها
-            إلى بابك. اختر باقتك وابدأ رحلتك نحو هدفك بدون تعقيد.
+          <p className="mt-6 max-w-md text-lg text-balance leading-relaxed text-primary-foreground/80 sm:text-xl">
+            اختر باقتك، ونوصل وجباتك موزونة بالجرام إلى بابك في الطائف.
           </p>
-
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Button
               size="lg"
-              onClick={() => scrollTo("#calculator")}
-              className="rounded-full px-8 font-display text-base font-bold shadow-lift"
+              onClick={() => scrollToId("plans")}
+              className="h-14 rounded-full bg-accent px-9 font-display text-lg font-bold text-accent-foreground hover:bg-accent/90"
             >
-              <Calculator className="size-5" />
-              احسب سعراتك
+              اختر باقتك
             </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => scrollTo("#plans")}
-              className="rounded-full border-primary/30 bg-transparent px-8 font-display text-base font-bold text-primary hover:bg-primary/5"
+            <button
+              type="button"
+              onClick={() => scrollToId("calculator")}
+              className="min-h-11 font-display text-base font-semibold underline decoration-primary-foreground/40 decoration-2 underline-offset-8 transition-colors hover:decoration-accent"
             >
-              <UtensilsCrossed className="size-5" />
-              تصفّح الباقات
-            </Button>
+              احسب سعراتك أولاً
+            </button>
           </div>
-
-          <dl className="mt-10 grid max-w-md grid-cols-3 gap-4 text-right">
-            {[
-              { k: "٥", v: "باقات غذائية" },
-              { k: "٢٠+", v: "يوم اشتراك" },
-              { k: "١٠٠٪", v: "طازج يومياً" },
-            ].map((s) => (
-              <div key={s.v}>
-                <dt className="font-display text-2xl font-black text-primary">{s.k}</dt>
-                <dd className="text-sm text-muted-foreground">{s.v}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
 
-        <div className="relative order-2">
-          <div className="overflow-hidden rounded-[2rem] shadow-lift">
-            <img
-              src={heroImage}
-              alt="صناديق وجبات صحية جاهزة"
-              width={1200}
-              height={1200}
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div className="absolute -bottom-6 left-4 rounded-2xl border border-border bg-card px-5 py-4 shadow-lift sm:left-8">
-            <p className="font-display text-lg font-black text-primary">٢٠ يوماً</p>
-            <p className="text-sm text-muted-foreground">في الاشتراك الشهري</p>
+        <div className="relative -mx-5 h-80 sm:-mx-8 sm:h-[26rem] lg:absolute lg:inset-y-0 lg:left-0 lg:mx-0 lg:h-auto lg:w-[52%]">
+          <div
+            role="img"
+            aria-label="علب وجبات جاهزة: دجاج مشوي وستيك وسلمون مع خضار وحبوب"
+            className="absolute top-10 left-1/2 flex w-[36rem] origin-top -translate-x-1/2 rotate-[14deg] gap-5 sm:w-[46rem] lg:top-1/2 lg:w-[max(46rem,54vw)] lg:origin-center lg:-translate-x-[54%] lg:-translate-y-1/2 lg:gap-7"
+          >
+            <div data-lane="a" className="flex w-1/2 flex-col gap-5 lg:gap-7">
+              <div className="hidden lg:block">
+                <Tray box={boxes.salmon} from="9rem" />
+              </div>
+              <Tray box={boxes.peas} from="12rem" eager />
+              <Tray box={boxes.potato} from="15rem" />
+            </div>
+            <div data-lane="b" className="flex w-1/2 flex-col gap-5 pt-16 lg:gap-7 lg:pt-24">
+              <Tray box={boxes.zucchini} from="-14rem" />
+              <Tray box={boxes.steak} from="-11rem" eager />
+              <Tray box={boxes.peas} from="-8rem" />
+            </div>
           </div>
         </div>
       </div>
