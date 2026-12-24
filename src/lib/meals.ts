@@ -41,8 +41,7 @@ export const plans: Plan[] = [
     protein: 200,
     carb: 200,
     group: "B",
-    description:
-      "سعرات وبروتين أعلى لدعم بناء العضلات وزيادة الكتلة، مع كارب كافٍ لتغذية تمارينك.",
+    description: "سعرات وبروتين أعلى لدعم بناء العضلات وزيادة الكتلة، مع كارب كافٍ لتغذية تمارينك.",
     highlights: ["٢٠٠ جرام بروتين", "٢٠٠ جرام كارب", "لبناء الكتلة العضلية"],
   },
   {
@@ -52,8 +51,7 @@ export const plans: Plan[] = [
     protein: 200,
     carb: 150,
     group: "B",
-    description:
-      "بروتين مرتفع مع كارب متوازن للحفاظ على العضلات أثناء تقليل نسبة الدهون.",
+    description: "بروتين مرتفع مع كارب متوازن للحفاظ على العضلات أثناء تقليل نسبة الدهون.",
     highlights: ["٢٠٠ جرام بروتين", "١٥٠ جرام كارب", "حفاظ على العضل مع تنشيف"],
   },
   {
@@ -63,8 +61,7 @@ export const plans: Plan[] = [
     protein: 200,
     carb: 0,
     group: "B",
-    description:
-      "بروتين خالص وخضار طازج بدون أي كاربوهيدرات، لحرق الدهون بأقصى سرعة.",
+    description: "بروتين خالص وخضار طازج بدون أي كاربوهيدرات، لحرق الدهون بأقصى سرعة.",
     highlights: ["٢٠٠ جرام بروتين", "بدون كارب", "حرق دهون مكثّف"],
   },
 ];
@@ -94,3 +91,16 @@ export function getPrice(planId: string, meals: number, days: number): number {
 
 export const arabicNumber = (value: number | string) =>
   String(value).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]!);
+
+/** Arabic counting: one day, two days, 3-10 "أيام", 11+ "يوماً". */
+export function daysLabel(n: number): string {
+  if (n === 1) return "يوم واحد";
+  if (n === 2) return "يومان";
+  return `${arabicNumber(n)} ${n <= 10 ? "أيام" : "يوماً"}`;
+}
+
+export function mealsLabel(n: number): string {
+  if (n === 1) return "وجبة واحدة";
+  if (n === 2) return "وجبتان";
+  return `${arabicNumber(n)} وجبات`;
+}

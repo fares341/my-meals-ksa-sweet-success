@@ -1,52 +1,58 @@
-import { Flame, ChefHat, Truck, CalendarCheck } from "lucide-react";
+import heroImage from "@/assets/hero-meals.jpg";
+import { useRise } from "@/lib/motion";
 
 const features = [
   {
-    icon: Flame,
-    title: "سعرات محسوبة",
-    text: "كل وجبة موزونة بالجرام مع بروتين وكارب محدد بدقة حسب هدفك.",
+    title: "موزونة بالجرام",
+    text: "بروتين وكارب محددان لكل باقة، فتعرف ما في علبتك قبل أن تفتحها.",
   },
   {
-    icon: ChefHat,
     title: "طهاة متخصصون",
-    text: "فريق مطبخ محترف يحضّر أطباقاً لذيذة بمعايير صحية عالية.",
+    text: "فريق مطبخ محترف يحضّر أطباقك كل يوم بمعايير صحية عالية.",
   },
   {
-    icon: Truck,
-    title: "توصيل يومي",
-    text: "وجباتك تصلك طازجة كل يوم في الوقت الذي يناسبك داخل الطائف.",
-  },
-  {
-    icon: CalendarCheck,
     title: "اشتراك مرن",
-    text: "اختر عدد الوجبات والأيام، وأوقف أو عدّل اشتراكك بسهولة.",
+    text: "من يوم واحد حتى ٢٤ يوماً، وتختار أيام التوصيل وعدد الوجبات بنفسك.",
+  },
+  {
+    title: "سلطة هدية",
+    text: "مع كل اشتراك، ومعها سناك هدية إذا اخترت ٣ وجبات يومياً.",
   },
 ];
 
 export function Features() {
+  const root = useRise<HTMLElement>();
   return (
-    <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-      <div className="mx-auto max-w-2xl text-center">
-        <h2 className="font-display text-3xl font-black sm:text-4xl">لماذا وجباتي؟</h2>
-        <p className="mt-4 text-muted-foreground">
-          كل ما تحتاجه لتلتزم بنظامك الغذائي بدون طبخ ولا حساب ولا عناء.
-        </p>
+    <section
+      id="features"
+      ref={root}
+      className="mx-auto grid max-w-7xl scroll-mt-20 gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-20 lg:py-28"
+    >
+      <div>
+        <h2
+          data-rise
+          className="max-w-lg font-display text-3xl leading-snug font-extrabold sm:text-4xl sm:leading-snug"
+        >
+          تلتزم بنظامك بدون طبخ ولا حساب
+        </h2>
+        <dl className="mt-10 grid gap-x-10 gap-y-9 sm:grid-cols-2">
+          {features.map((f) => (
+            <div key={f.title} data-rise>
+              <dt className="font-display text-xl font-bold text-primary">{f.title}</dt>
+              <dd className="mt-2 text-lg leading-relaxed text-muted-foreground">{f.text}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-
-      <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {features.map((f) => (
-          <article
-            key={f.title}
-            className="group rounded-3xl border border-border bg-card p-7 text-right shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/30 hover:shadow-lift"
-          >
-            <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-primary/8 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-              <f.icon className="size-7" />
-            </span>
-            <h3 className="mt-5 font-display text-xl font-bold">{f.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.text}</p>
-          </article>
-        ))}
-      </div>
+      <img
+        data-rise
+        src={heroImage}
+        alt="خمس علب وجبات مفتوحة فيها دجاج مشوي وحبوب وخضار"
+        width={1200}
+        height={1200}
+        loading="lazy"
+        className="aspect-[4/3] w-full rounded-[2.5rem] object-cover lg:aspect-[4/5]"
+      />
     </section>
   );
 }
