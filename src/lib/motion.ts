@@ -12,10 +12,12 @@ export const MOTION_OK = "(prefers-reduced-motion: no-preference)";
 export const prefersMotion = () =>
   typeof window !== "undefined" && window.matchMedia(MOTION_OK).matches;
 
-export const scrollToId = (id: string) =>
-  document
-    .getElementById(id)
-    ?.scrollIntoView({ behavior: prefersMotion() ? "smooth" : "auto", block: "start" });
+export const scrollToId = (id: string) => {
+  const target = document.getElementById(id);
+  // Checkout and result pages share the header but not the sections.
+  if (!target) window.location.assign(`/#${id}`);
+  else target.scrollIntoView({ behavior: prefersMotion() ? "smooth" : "auto", block: "start" });
+};
 
 /**
  * Lifts every [data-rise] element inside the returned ref into place once, as it

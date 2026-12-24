@@ -12,6 +12,7 @@ import { PriceTable } from "@/components/site/PriceTable";
 import { PricingBuilder } from "@/components/site/PricingBuilder";
 import { Faq } from "@/components/site/Faq";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { SplashScreen } from "@/components/site/SplashScreen";
 import { WhatsAppFab } from "@/components/site/WhatsAppFab";
 
 export const Route = createFileRoute("/")({
@@ -53,6 +54,7 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background">
+      <SplashScreen />
       <SiteHeader />
       <main>
         <Hero />
@@ -80,7 +82,7 @@ function Index() {
         />
         <Faq />
       </main>
-      <SiteFooter />
+      <SiteFooter invite />
       <WhatsAppFab />
       <Toaster position="top-center" />
     </div>
